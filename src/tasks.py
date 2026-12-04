@@ -11,15 +11,35 @@ from sklearn.cluster import KMeans
 sns.set_style('whitegrid')
 
 
+def _read_wine_csv(file_path: str) -> pd.DataFrame:
+    df = pd.read_csv(file_path, sep=None, engine="python")
+    if df.shape[1] == 1:
+        df = pd.read_csv(file_path, sep=";")
+    df.columns = [col.strip().strip('"').lower() for col in df.columns]
+    
+    return df
+    
+
 def load_data(red_path: str, white_path: str) -> pd.DataFrame:
     """
     Loading and merging red and white wine datasets.
 
     Note: Don't forget to add the 'type' attribute.
     """
-    # TODO: Your code here
-    data = None
+    red_df = _read_wine_csv(red_path)
+    white_df = _read_wine_csv(white_path)
+    
+    red_df["type"] = "red"
+    white_df["type"] = "white"
+    
+    data = pd.concat([red_df, white_df], axis=0, ignore_index=True)
+    
+    numeric_cols = [col for col in data.columns if col != "type"]
+    for col in numeric_cols:
+        data[col] = pd.to_numeric(data[col], errors="coerce")
 
+    data = data.dropna().drop_duplicates().reset_index(drop=True)
+    
     return data
 
 
@@ -27,7 +47,16 @@ def remove_outliers(df: pd.DataFrame, features: pd.Index) -> pd.DataFrame:
     """Removing outliers from a dataset using the IQR method."""
     df_clean = df.copy()
 
-    # TODO: Your code here
+    mask = pd.Series(True, index=df_clean.index)
+    for col in features:
+        q1 = df_clean[col].quantile(0.25)
+        q3 = df_clean[col].quantile(0.75)
+        iqr = q3 - q1
+        lower_bound = q1 - 1.5 * iqr
+        upper_bound = q3 + 1.5 * iqr
+        mask &= (df_clean[col] >= lower_bound) & (df_clean[col] <= upper_bound)
+        
+    df_clean = df_clean.loc[mask].reset_index(drop=True) 
 
     return df_clean
 
@@ -36,7 +65,10 @@ def encode_categorical_variables(data: pd.DataFrame) -> pd.DataFrame:
     """Encoding of categorical variables."""
     data_encoded = data.copy()
 
-    # TODO: Your code here
+    if "type" in data_encoded.columns:
+        data_encoded = pd.get_dummies(
+            data_encoded, columns=["type"], drop_first=False, dtype=int
+        )
 
     return data_encoded
 
@@ -45,8 +77,8 @@ def scale_features(
     X_train: pd.DataFrame
 ) -> np.ndarray:
     """Standartization (scaling) of features"""
-    # TODO: Your code here
-    X_train_scaled = None
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
 
     return X_train_scaled
 

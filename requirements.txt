@@ -1,4 +1,4 @@
 pandas
 seaborn
 scikit-learn
-pytest
+pytest==8.3.4
