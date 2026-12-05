@@ -89,20 +89,29 @@ def apply_pca(X: pd.DataFrame) -> np.ndarray:
     """
     X_scaled = scale_features(X)
 
-    # TODO: Your code here
-
-    X_pca = None
+    pca = PCA(n_components=2, random_state=42)
+    X_pca = pca.fit_transform(X_scaled)
+    
     return X_pca
 
 
 def perform_clustering(X_pca: np.ndarray) -> dict[str, float | np.ndarray]:
     """Performing clustering based on PCA results."""
-    # K-means
-    # TODO: Your code here
+    best_score = -1
+    best_labels = None
+    
+    for k in range(2, 11):
+        # K-means
+        kmeans = KMeans(n_clusters=k, random_state=42, n_init="auto")
+        labels = kmeans.fit_predict(X_pca)
 
-    # Model evaluation
-    # TODO: Your code here
-    results = {'labels': [], 'silhouette_score': 0.0}
+        # Model evaluation
+        score = float(silhouette_score(X_pca, labels))
+        if score > best_score:
+            best_score = score
+            best_labels = labels
+        
+    results = {'labels': best_labels, 'silhouette_score': best_score}
 
     return results
 
