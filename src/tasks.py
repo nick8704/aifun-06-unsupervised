@@ -29,6 +29,19 @@ def load_data(red_path: str, white_path: str) -> pd.DataFrame:
     red_df = _read_wine_csv(red_path)
     white_df = _read_wine_csv(white_path)
     
+    red_cols = set(red_df.columns)
+    white_cols = set(white_df.columns)
+    if red_cols != white_cols:
+        missing_in_white = sorted(red_cols - white_cols)
+        missing_in_red = sorted(white_cols - red_cols)
+        raise ValueError(
+            "Incompatible dataset schemas: "
+            f"missing in white={missing_in_white}, "
+            f"missing in red={missing_in_red}"
+        )
+        
+    white_df = white_df[red_df.columns]
+    
     red_df["type"] = "red"
     white_df["type"] = "white"
     
@@ -37,7 +50,7 @@ def load_data(red_path: str, white_path: str) -> pd.DataFrame:
     numeric_cols = [col for col in data.columns if col != "type"]
     for col in numeric_cols:
         data[col] = pd.to_numeric(data[col], errors="coerce")
-
+        
     data = data.dropna().drop_duplicates().reset_index(drop=True)
     
     return data
@@ -74,20 +87,23 @@ def encode_categorical_variables(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def scale_features(
-    X_train: pd.DataFrame
-) -> np.ndarray:
+    X_train: pd.DataFrame,
+    X_test: pd.DataFrame,
+) -> tuple[np.ndarray, np.ndarray]:
     """Standartization (scaling) of features"""
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
 
-    return X_train_scaled
+    return X_train_scaled, X_test_scaled
 
 
 def apply_pca(X: pd.DataFrame) -> np.ndarray:
     """
     Application of the principal component analysis (PCA) method.
     """
-    X_scaled = scale_features(X)
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
 
     pca = PCA(n_components=2, random_state=42)
     X_pca = pca.fit_transform(X_scaled)
@@ -97,23 +113,41 @@ def apply_pca(X: pd.DataFrame) -> np.ndarray:
 
 def perform_clustering(X_pca: np.ndarray) -> dict[str, float | np.ndarray]:
     """Performing clustering based on PCA results."""
-    best_score = -1
+    X_arr = np.asarray(X_pca)
+    n_samples = X_arr.shape[0]
+    
+    if n_samples < 3:
+        return {
+            'labels': np.zeros(n_samples, dtype=int), 
+            'silhouette_score': float("nan")
+        }
+    
+    max_k = min(10, n_samples - 1)
+    best_score = -1.0
     best_labels = None
     
-    for k in range(2, 11):
-        # K-means
+    for k in range(2, max_k + 1):
         kmeans = KMeans(n_clusters=k, random_state=42, n_init="auto")
-        labels = kmeans.fit_predict(X_pca)
-
-        # Model evaluation
-        score = float(silhouette_score(X_pca, labels))
-        if score > best_score:
+        labels = kmeans.fit_predict(X_arr)
+        
+        if len(np.unique(labels)) < 2:
+            continue
+        
+        score = float(silhouette_score(X_arr, labels))
+        if best_labels is None or score > best_score:
             best_score = score
             best_labels = labels
         
-    results = {'labels': best_labels, 'silhouette_score': best_score}
+    if best_labels is None:
+        return {
+            'labels': np.zeros(n_samples, dtype=int), 
+            'silhouette_score': float("nan")
+        }
 
-    return results
+    return {
+        'labels': best_labels, 
+        'silhouette_score': best_score
+    }
 
 
 def main():

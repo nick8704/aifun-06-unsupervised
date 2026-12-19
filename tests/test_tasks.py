@@ -1,6 +1,7 @@
 import pytest
 import pandas as pd
 import numpy as np
+from sklearn.model_selection import train_test_split
 
 from tasks import (
     load_data, remove_outliers, scale_features, encode_categorical_variables,
@@ -26,7 +27,8 @@ def test_remove_outliers(data):
 
 def test_scale_features(data):
     X = data.drop(['quality', 'type'], axis=1)
-    X_train_scaled = scale_features(X)
+    X_train, X_test = train_test_split(X, test_size=0.2, random_state=42)
+    X_train_scaled, X_test_scaled = scale_features(X_train, X_test)
     means = np.mean(X_train_scaled, axis=0)
     stds = np.std(X_train_scaled, axis=0)
     assert np.allclose(means, 0, atol=1e-7), "The mean of the scaled features of the training set is not equal to 0."
